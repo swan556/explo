@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Delhi AQI — Model Performance Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f5f4ef;
+        color: #1a1a18;
+        min-height: 100vh;
+        padding: 2rem 1rem;
+      }
+
+      .page {
+        max-width: 860px;
+        margin: 0 auto;
+      }
+
+      .header {
+        margin-bottom: 2rem;
+      }
+      .header h1 {
+        font-size: 22px;
+        font-weight: 600;
+        color: #1a1a18;
+        margin-bottom: 4px;
+      }
+      .header p {
+        font-size: 13px;
+        color: #73726c;
+      }
+
+      .section-label {
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #888780;
+        margin: 1.75rem 0 0.75rem;
+      }
+
+      /* ── Metric cards ── */
+      .metric-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+      }
+      @media (max-width: 600px) {
+        .metric-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+
+      .metric-card {
+        background: #fff;
+        border: 0.5px solid #dddcd5;
+        border-radius: 10px;
+        padding: 14px 16px;
+        transition: box-shadow 0.15s;
+      }
+      .metric-card:hover {
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.07);
+      }
+      .metric-card.winner {
+        border: 2px solid #1d9e75;
+      }
+      .metric-label {
+        font-size: 11px;
+        color: #888780;
+        margin-bottom: 6px;
+      }
+      .metric-val {
+        font-size: 24px;
+        font-weight: 600;
+        color: #1a1a18;
+        line-height: 1;
+      }
+      .metric-sub {
+        font-size: 11px;
+        color: #b4b2a9;
+        margin-top: 5px;
+      }
+      .winner .metric-val {
+        color: #0f6e56;
+      }
+
+      /* ── Chart panel ── */
+      .chart-panel {
+        background: #fff;
+        border: 0.5px solid #dddcd5;
+        border-radius: 12px;
+        padding: 20px 20px 16px;
+      }
+
+      .tab-row {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 16px;
+      }
+      .tab-btn {
+        font-size: 12px;
+        padding: 5px 14px;
+        border-radius: 6px;
+        border: 0.5px solid #dddcd5;
+        background: transparent;
+        color: #73726c;
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          color 0.15s;
+      }
+      .tab-btn:hover {
+        background: #f5f4ef;
+      }
+      .tab-btn.active {
+        background: #e1f5ee;
+        color: #0f6e56;
+        border-color: #9fe1cb;
+        font-weight: 500;
+      }
+
+      .legend-row {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        color: #73726c;
+      }
+      .legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        flex-shrink: 0;
+      }
+
+      .chart-wrap {
+        position: relative;
+        width: 100%;
+        height: 240px;
+      }
+
+      /* ── Correlation cards ── */
+      .corr-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      @media (max-width: 500px) {
+        .corr-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .corr-card {
+        background: #fff;
+        border: 0.5px solid #dddcd5;
+        border-radius: 10px;
+        padding: 14px;
+        text-align: center;
+        transition: box-shadow 0.15s;
+      }
+      .corr-card:hover {
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.07);
+      }
+      .corr-val {
+        font-size: 22px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .corr-var {
+        font-size: 11px;
+        font-weight: 500;
+        color: #444441;
+        margin-bottom: 4px;
+      }
+      .corr-desc {
+        font-size: 11px;
+        color: #888780;
+        line-height: 1.45;
+      }
+
+      /* ── Conclusion cards ── */
+      .conclusion-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      @media (max-width: 500px) {
+        .conclusion-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .conc-card {
+        background: #fff;
+        border: 0.5px solid #dddcd5;
+        border-radius: 10px;
+        padding: 14px 16px;
+        border-left: 3px solid #dddcd5;
+        transition: box-shadow 0.15s;
+      }
+      .conc-card:hover {
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.07);
+      }
+      .conc-card.green {
+        border-left-color: #1d9e75;
+      }
+      .conc-card.blue {
+        border-left-color: #378add;
+      }
+      .conc-card.amber {
+        border-left-color: #ba7517;
+      }
+      .conc-card.purple {
+        border-left-color: #7f77dd;
+      }
+      .conc-title {
+        font-size: 13px;
+        font-weight: 600;
+        color: #1a1a18;
+        margin-bottom: 5px;
+      }
+      .conc-text {
+        font-size: 12px;
+        color: #73726c;
+        line-height: 1.55;
+      }
+
+      .caption {
+        font-size: 11px;
+        color: #b4b2a9;
+        text-align: center;
+        margin-top: 1.75rem;
+        padding-top: 1rem;
+        border-top: 0.5px solid #dddcd5;
+      }
+
+      /* ── Custom tooltip ── */
+      #custom-tooltip {
+        position: fixed;
+        background: #1a1a18;
+        color: #fff;
+        font-size: 12px;
+        padding: 7px 11px;
+        border-radius: 7px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.12s;
+        z-index: 999;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="header">
+        <h1>Delhi AQI Prediction — Model Performance Dashboard</h1>
+        <p>
+          Comparative analysis of four machine learning models · 2021–2025 ·
+          scikit-learn &amp; XGBoost
+        </p>
+      </div>
+
+      <!-- Metric cards -->
+      <div class="section-label">Best model — Random Forest</div>
+      <div class="metric-grid">
+        <div class="metric-card winner">
+          <div class="metric-label">R² score</div>
+          <div class="metric-val">0.966</div>
+          <div class="metric-sub">Random forest ★</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">RMSE</div>
+          <div class="metric-val">23.72</div>
+          <div class="metric-sub">Lowest of all models</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">MAE</div>
+          <div class="metric-val">16.92</div>
+          <div class="metric-sub">Mean absolute error</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Train / test split</div>
+          <div class="metric-val">80/20</div>
+          <div class="metric-sub">random_state = 42</div>
+        </div>
+      </div>
+
+      <!-- Chart panel -->
+      <div class="section-label">Model comparison</div>
+      <div class="chart-panel">
+        <div class="tab-row">
+          <button class="tab-btn active" onclick="switchMetric('r2', this)">
+            R² score
+          </button>
+          <button class="tab-btn" onclick="switchMetric('rmse', this)">
+            RMSE
+          </button>
+          <button class="tab-btn" onclick="switchMetric('mae', this)">
+            MAE
+          </button>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"
+            ><span class="legend-dot" style="background: #1d9e75"></span>Random
+            forest (best)</span
+          >
+          <span class="legend-item"
+            ><span class="legend-dot" style="background: #378add"></span>Linear
+            regression</span
+          >
+          <span class="legend-item"
+            ><span class="legend-dot" style="background: #7f77dd"></span
+            >XGBoost</span
+          >
+          <span class="legend-item"
+            ><span class="legend-dot" style="background: #888780"></span
+            >Decision tree</span
+          >
+        </div>
+        <div class="chart-wrap">
+          <canvas
+            id="modelChart"
+            role="img"
+            aria-label="Bar chart comparing R2, RMSE and MAE across four AQI models. Random Forest is best."
+          >
+            Random Forest R²=0.966 RMSE=23.72 MAE=16.92 | Linear Regression
+            R²=0.956 RMSE=26.84 MAE=18.56 | XGBoost R²=0.933 RMSE=33.05
+            MAE=26.12 | Decision Tree R²=0.924 RMSE=35.30 MAE=23.42
+          </canvas>
+        </div>
+      </div>
+
+      <!-- Correlation section -->
+      <div class="section-label">Correlation findings from EDA</div>
+      <div class="corr-grid">
+        <div class="corr-card">
+          <div class="corr-val" style="color: #185fa5">−0.61</div>
+          <div class="corr-var">AQI vs temperature</div>
+          <div class="corr-desc">
+            Inverse: higher temperatures disperse pollutants upward, reducing
+            AQI
+          </div>
+        </div>
+        <div class="corr-card">
+          <div class="corr-val" style="color: #185fa5">−0.42</div>
+          <div class="corr-var">AQI vs wind speed</div>
+          <div class="corr-desc">
+            Inverse: stronger winds carry pollutants away from the surface
+          </div>
+        </div>
+        <div class="corr-card">
+          <div class="corr-val" style="color: #993c1d">+0.66</div>
+          <div class="corr-var">AQI vs pressure</div>
+          <div class="corr-desc">
+            Direct: high pressure traps pollutants near the ground, worsening
+            AQI
+          </div>
+        </div>
+      </div>
+
+      <!-- Conclusions -->
+      <div class="section-label">Key conclusions</div>
+      <div class="conclusion-grid">
+        <div class="conc-card green">
+          <div class="conc-title">Random forest is the best model</div>
+          <div class="conc-text">
+            Achieves highest R² (0.966) and lowest RMSE (23.72). Ensemble
+            averaging reduces the overfitting seen in the single decision tree.
+          </div>
+        </div>
+        <div class="conc-card blue">
+          <div class="conc-title">PM2.5 and PM10 are key predictors</div>
+          <div class="conc-text">
+            Including pollutant data in the extended feature set significantly
+            boosts accuracy. PM sensors directly measure the constituents that
+            define AQI.
+          </div>
+        </div>
+        <div class="conc-card amber">
+          <div class="conc-title">Weather drives AQI indirectly</div>
+          <div class="conc-text">
+            Temperature, wind, and pressure all exceed r = 0.4, showing
+            meaningful influence on how pollutants accumulate or disperse over
+            Delhi.
+          </div>
+        </div>
+        <div class="conc-card purple">
+          <div class="conc-title">Linear regression is a strong baseline</div>
+          <div class="conc-text">
+            R² = 0.956 confirms a near-linear relationship, but tree-based
+            models capture non-linearities in seasonal pollution patterns.
+          </div>
+        </div>
+      </div>
+
+      <div class="caption">
+        Figure 2 — AQI prediction framework · Delhi, India (2021–2025) · Data:
+        weather data.xlsx, AQI city-level xlsx, PMdata.csv · Models:
+        scikit-learn &amp; XGBoost
+      </div>
+    </div>
+
+    <!-- Custom tooltip -->
+    <div id="custom-tooltip"></div>
+
+    <script>
+      const models = [
+        "Random forest",
+        "Linear regression",
+        "XGBoost",
+        "Decision tree",
+      ];
+      const allData = {
+        r2: {
+          values: [0.966, 0.956, 0.933, 0.924],
+          min: 0.88,
+          max: 1.0,
+          step: 0.02,
+          decimals: 3,
+        },
+        rmse: {
+          values: [23.72, 26.84, 33.05, 35.3],
+          min: 0,
+          max: null,
+          step: null,
+          decimals: 2,
+        },
+        mae: {
+          values: [16.92, 18.56, 26.12, 23.42],
+          min: 0,
+          max: null,
+          step: null,
+          decimals: 2,
+        },
+      };
+      const barColors = ["#1D9E75", "#378ADD", "#7F77DD", "#888780"];
+      const barHover = ["#0F6E56", "#185FA5", "#534AB7", "#5F5E5A"];
+
+      const tooltip = document.getElementById("custom-tooltip");
+
+      const ctx = document.getElementById("modelChart").getContext("2d");
+      const chart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: models,
+          datasets: [
+            {
+              label: "R² score",
+              data: allData.r2.values,
+              backgroundColor: barColors,
+              hoverBackgroundColor: barHover,
+              borderRadius: 6,
+              borderSkipped: false,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 400, easing: "easeInOutQuart" },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              enabled: false,
+              external(context) {
+                const { chart, tooltip: tt } = context;
+                if (tt.opacity === 0) {
+                  tooltip.style.opacity = "0";
+                  return;
+                }
+                const dp = tt.dataPoints[0];
+                const metric = chart.data.datasets[0].label;
+                tooltip.innerHTML = `<strong>${dp.label}</strong><br>${metric}: <strong>${dp.parsed.y.toFixed(3)}</strong>`;
+                const pos = chart.canvas.getBoundingClientRect();
+                tooltip.style.left =
+                  pos.left + window.scrollX + tt.caretX + "px";
+                tooltip.style.top =
+                  pos.top + window.scrollY + tt.caretY - 48 + "px";
+                tooltip.style.opacity = "1";
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { font: { size: 12 }, color: "#73726c" },
+            },
+            y: {
+              min: 0.88,
+              max: 1.0,
+              grid: { color: "rgba(0,0,0,0.06)" },
+              ticks: {
+                stepSize: 0.02,
+                callback: (v) => v.toFixed(2),
+                font: { size: 11 },
+                color: "#888780",
+              },
+            },
+          },
+        },
+      });
+
+      function switchMetric(metric, btn) {
+        document
+          .querySelectorAll(".tab-btn")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+
+        const d = allData[metric];
+        const metricLabel = { r2: "R² score", rmse: "RMSE", mae: "MAE" }[
+          metric
+        ];
+
+        chart.data.datasets[0].label = metricLabel;
+        chart.data.datasets[0].data = d.values;
+
+        chart.options.scales.y.min = d.min;
+        chart.options.scales.y.max = d.max || undefined;
+        chart.options.scales.y.ticks.stepSize = d.step || undefined;
+        chart.options.scales.y.ticks.callback =
+          metric === "r2" ? (v) => v.toFixed(2) : (v) => Math.round(v);
+
+        chart.update();
+      }
+    </script>
+  </body>
+</html>
